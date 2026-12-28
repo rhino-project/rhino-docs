@@ -251,7 +251,8 @@ void bootstrap();
 ```
 
 5. If `roles` is a registered model, give it a policy whose `create()`, `update()` and `delete()` return `false`. Roles are shared by every organization.
-6. **Up to 4.10.0, do not register the `organization` model with write permissions.** Inside one organization, `/api/acme/organizations/2` reads and changes any other. Leave it out, or make its policy deny everything but what a custom, checked endpoint does. Later versions limit it to the current organization.
+6. Invitations need an `OrganizationInvitation` model, and `routeGroup String?` on it and on `UserRole`. Copy it from https://rhino-project.org/nestjs/invitations. **Up to 4.10.1, upgrade before using them**: any organization's admin can take over an invitation of another organization, and registering with a made-up token creates an account.
+7. **Up to 4.10.0, do not register the `organization` model with write permissions.** Inside one organization, `/api/acme/organizations/2` reads and changes any other. Leave it out, or make its policy deny everything but what a custom, checked endpoint does. Later versions limit it to the current organization.
 
 ## Client
 

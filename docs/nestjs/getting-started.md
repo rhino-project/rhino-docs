@@ -269,6 +269,7 @@ model UserRole {
   userId             Int
   roleId             Int
   organizationId     Int
+  routeGroup         String?
   permissions        Json?
   grantedPermissions Json?
   deniedPermissions  Json?
