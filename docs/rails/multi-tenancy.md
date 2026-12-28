@@ -15,7 +15,12 @@ During `rails rhino:install`, select **Yes** when asked about multi-tenant suppo
 - `roles` table and model
 - `user_roles` junction table
 - Organization resolution middleware
-- Role and organization seeders
+- Role and organization seeders, loaded from `db/seeds.rb`
+- A `users` table with the API token and password reset columns
+
+The generated `RolePolicy` makes roles read-only through the API, even for a user with `*`. The `roles`
+table is shared by every organization, so a change made by one would affect them all. Change roles in a
+seeder or in your own code; what a role may do in one organization is set in `org_role_permissions`.
 
 Or configure it manually in `config/initializers/rhino.rb`:
 

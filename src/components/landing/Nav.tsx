@@ -7,7 +7,6 @@ const GITHUB_URL = 'https://github.com/rhino-project';
 export function Nav() {
   const introUrl = useBaseUrl('/intro');
   const blogUrl = useBaseUrl('/blog');
-  const laravelStartUrl = useBaseUrl('/laravel/getting-started');
   return (
     <nav className="ag-nav">
       <div className="ag-nav-inner">
@@ -46,7 +45,7 @@ export function Nav() {
           </a>
           <a
             className="ag-btn ag-btn-primary"
-            href={laravelStartUrl}
+            href="#install"
             style={{padding: '9px 14px', fontSize: 13}}>
             Get started
           </a>

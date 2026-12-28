@@ -16,15 +16,25 @@ so you never hand-write something Rhino already generates.
 
 ## Requirements
 
-- Node.js 18+
-- NestJS v10+ application
-- Prisma (`@prisma/client`)
+- Node.js 20+
+- NestJS 10 or 11
+- Prisma 5 or 6 (`prisma` and `@prisma/client`)
+- Zod 3
 - npm or yarn
+
+:::warning Pin the versions
+The newest NestJS, Prisma and Zod majors install by default and are outside these ranges: npm stops with
+`ERESOLVE`. Create the application with `@nestjs/cli@11` and pin Prisma and Zod as shown below, instead
+of using `--force` or `--legacy-peer-deps`.
+:::
 
 ## Installation
 
 ```bash title="terminal"
-npm install @rhino-dev/rhino-nestjs
+npx @nestjs/cli@11 new server --package-manager npm   # skip for an existing application
+cd server
+npm install @rhino-dev/rhino-nestjs @prisma/client@6 zod@3 dotenv
+npm install -D prisma@6
 ```
 
 Then run the interactive installer:
@@ -35,12 +45,12 @@ npx rhino install
 
 The installer will:
 
-- Publish the `src/rhino.config.ts` configuration helper
-- Wire `RhinoModule` into your `AppModule`
-- Connect your Prisma client
-- Optionally enable multi-tenant support (organizations, roles)
-- Optionally enable audit trail (change logging)
-- Optionally set up the Claude Code skills
+- Write `src/rhino.setup.ts`, a starting configuration with the route groups for single- or multi-tenant use
+- Optionally add an `AuditLog` model to `prisma/schema.prisma` (change logging)
+- Optionally install the [Rhino AI skill](../intro.md#start-with-your-ai-assistant)
+
+It does not edit your `AppModule`, `main.ts` or the rest of your Prisma schema. The sections below do that,
+and `src/rhino.config.ts` takes the place of the generated `src/rhino.setup.ts`.
 
 ## The mental model
 
@@ -72,12 +82,14 @@ export function buildRhinoConfig(prisma: PrismaClient): RhinoConfig {
 
     // Model registration -- slug => ModelRegistration ({ model: 'prismaDelegate', ... })
     models: {
-      posts:    { model: 'post' },
-      comments: { model: 'comment' },
+      posts:    { model: 'post', belongsToOrganization: true },
+      comments: { model: 'comment', owner: 'post' },
     },
 
     // Route groups -- control URL prefixes, middleware, and model access
     routeGroups: {
+      // Sign-in routes. Without skipAuth, POST /api/auth/login answers 401.
+      auth: { prefix: 'auth', models: [], skipAuth: true },
       tenant: {
         prefix: ':organization', // Routes at /api/:organization/{slug}
         models: '*',             // All registered models
@@ -97,7 +109,7 @@ export function buildRhinoConfig(prisma: PrismaClient): RhinoConfig {
 
     // Authentication
     auth: {
-      jwtSecret: process.env.JWT_SECRET ?? 'change-me-in-production',
+      jwtSecret: process.env.JWT_SECRET, // required: there is no default
       jwtExpiresIn: '7d',
       userModel: 'user',
     },
@@ -137,6 +149,8 @@ const prisma = new PrismaClient();
       registerControllers: true,
       autoPolicyGuard: true,
       autoRouteGroupMiddleware: true,
+      autoAuthGuard: false,        // JwtAuthGuard is registered below
+      autoTenantMiddleware: false, // createTenantRouteRewrite in main.ts does this
     }),
   ],
   providers: [
@@ -151,29 +165,149 @@ export class AppModule {}
 
 ## Bootstrap
 
-Call `applyRhinoRouting()` in `main.ts` after creating the Nest application. This registers the generated routes under the `/api` prefix:
+`main.ts` does three things, in this order: identify the user, resolve the organization in the URL, and
+register the generated routes under `/api`:
 
 ```ts title="src/main.ts"
+import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
-import { applyRhinoRouting } from '@rhino-dev/rhino-nestjs';
+import {
+  AuthService, RHINO_CONFIG, RHINO_PRISMA_CLIENT, applyRhinoRouting, createTenantRouteRewrite,
+} from '@rhino-dev/rhino-nestjs';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  app.enableCors({
+    origin: [process.env.CLIENT_URL ?? 'http://localhost:5173'],
+    // Pagination comes back in headers, which browsers hide unless exposed.
+    exposedHeaders: ['X-Current-Page', 'X-Last-Page', 'X-Per-Page', 'X-Total'],
+  });
+
+  // The tenant check runs before Nest's guards, so it needs the user early.
+  const auth = app.get(AuthService);
+  app.use((req: any, _res: any, next: any) => {
+    const [scheme, token] = String(req.headers.authorization ?? '').split(' ');
+    if (scheme === 'Bearer' && token) {
+      try {
+        req.user = { id: auth.verifyToken(token).sub };
+      } catch {
+        // JwtAuthGuard answers 401 for an invalid token.
+      }
+    }
+    next();
+  });
+  app.use(
+    createTenantRouteRewrite({
+      prisma: app.get(RHINO_PRISMA_CLIENT),
+      config: app.get(RHINO_CONFIG),
+    }),
+  );
+
   applyRhinoRouting(app, { prefix: 'api' });
-  await app.listen(3000);
+  await app.listen(process.env.PORT ?? 3000);
 }
-bootstrap();
+void bootstrap();
 ```
+
+`createTenantRouteRewrite` is what makes `/api/:organization/...` work: it looks up the organization,
+answers `404` when it does not exist or the user is not a member, and passes the request on with
+`req.organization` set.
+
+:::danger Keep the user middleware before `createTenantRouteRewrite`
+The membership check needs `req.user`, and Nest's guards run too late to set it. Without this middleware
+the check is skipped.
+:::
+
+A single-tenant application needs neither: drop both `app.use()` calls and the `multiTenant` block, and
+replace the `tenant` group with `default: { prefix: '', models: '*' }`.
 
 ## Environment Variables
 
-Add these to your `.env` file as needed:
+Add these to your `.env` file:
 
 ```env title=".env"
 DATABASE_URL="postgresql://user:pass@localhost:5432/app"
-JWT_SECRET="change-me-in-production"
+JWT_SECRET="a-long-random-string"   # openssl rand -hex 32
 ```
+
+Without `JWT_SECRET`, sign-in fails and every token is rejected.
+
+## Users, Organizations and Roles
+
+Sign-in, membership and permissions read these models, so add them to your schema:
+
+```prisma title="prisma/schema.prisma"
+model User {
+  id        Int        @id @default(autoincrement())
+  email     String     @unique
+  name      String
+  password  String
+  userRoles UserRole[]
+  posts     Post[]
+}
+
+model Organization {
+  id                 Int                 @id @default(autoincrement())
+  name               String
+  slug               String              @unique
+  userRoles          UserRole[]
+  posts              Post[]
+  orgRolePermissions OrgRolePermission[]
+}
+
+model Role {
+  id                 Int                 @id @default(autoincrement())
+  name               String
+  slug               String              @unique
+  userRoles          UserRole[]
+  orgRolePermissions OrgRolePermission[]
+}
+
+model UserRole {
+  id                 Int          @id @default(autoincrement())
+  userId             Int
+  roleId             Int
+  organizationId     Int
+  permissions        Json?
+  grantedPermissions Json?
+  deniedPermissions  Json?
+  user               User         @relation(fields: [userId], references: [id])
+  role               Role         @relation(fields: [roleId], references: [id])
+  organization       Organization @relation(fields: [organizationId], references: [id])
+}
+
+model OrgRolePermission {
+  id             Int          @id @default(autoincrement())
+  organizationId Int
+  roleId         Int
+  permissions    Json
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  role           Role         @relation(fields: [roleId], references: [id])
+
+  @@unique([organizationId, roleId])
+}
+```
+
+Permissions are lists of strings such as `["posts.index", "posts.show"]`, or `["*"]`. See
+[Policies](./policies) for how the layers combine.
+
+:::warning Roles are shared by every organization
+If you register `roles` as a model, make it read-only, or an administrator of one organization can change
+the roles of all the others. Do it in the policy, which nested operations respect too:
+
+```ts title="src/policies/role.policy.ts"
+import { ResourcePolicy } from '@rhino-dev/rhino-nestjs';
+
+export class RolePolicy extends ResourcePolicy {
+  resourceSlug = 'roles';
+
+  create() { return false; }
+  update() { return false; }
+  delete() { return false; }
+}
+```
+:::
 
 ## Register Your First Model
 
@@ -263,10 +397,11 @@ Rhino also provides auth routes out of the box:
 ## Run Migrations
 
 ```bash title="terminal"
-npx prisma migrate deploy
+npx prisma migrate dev --name init
 ```
 
-This applies your Prisma migrations, creating the tables for audit logs, invitations, and any model tables you have defined.
+This creates and applies a migration for every model in your schema. In production, run
+`npx prisma migrate deploy`.
 
 ---
 
@@ -502,7 +637,7 @@ organization on purpose. See [Custom Controllers](./custom-controllers).
 
 | Command | What it does |
 |---|---|
-| `npx rhino install` | Interactive setup: config helper, `RhinoModule` wiring, Prisma client, multi-tenancy, audit trail |
+| `npx rhino install` | Interactive setup: starting configuration, `AuditLog` model, AI skill |
 | `npx rhino generate` | Scaffold a model registration, a policy, or a scope ([Generator](./generator)) |
 | `npx rhino blueprint` | Generate registrations, policies, tests and seeders from YAML specs — deterministic, no AI tokens ([Blueprint](./blueprint)) |
 | `npx rhino export-types` | TypeScript interfaces for the client and mobile apps ([Export Types](./export-types)) |

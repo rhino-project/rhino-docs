@@ -4,7 +4,10 @@
   "private": true,
   "scripts": {
     "docusaurus": "docusaurus",
+    "pack-skill": "node scripts/pack-skill.mjs",
+    "prestart": "npm run pack-skill",
     "start": "docusaurus start",
+    "prebuild": "npm run pack-skill",
     "build": "docusaurus build",
     "swizzle": "docusaurus swizzle",
     "deploy": "docusaurus deploy",

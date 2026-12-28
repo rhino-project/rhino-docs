@@ -105,14 +105,15 @@ export function CTA() {
                     maxWidth: 480,
                     textWrap: 'pretty' as React.CSSProperties['textWrap'],
                   }}>
-                  Install Rhino and ship your API today — in Laravel, Rails, or NestJS.
+                  Get the skill, answer a few questions, and start building today in Laravel, Rails, or NestJS.
                 </p>
               </Reveal>
               <Reveal delay={240}>
                 <div style={{display: 'flex', gap: 10, marginTop: 28, flexWrap: 'wrap'}}>
-                  <Button variant="primary" href={introUrl}>
-                    Read the docs <Icon.arrow className="ag-arrow" />
+                  <Button variant="primary" href="#install">
+                    Get the skill <Icon.arrow className="ag-arrow" />
                   </Button>
+                  <Button href={introUrl}>Read the docs</Button>
                   <Button href={GITHUB_URL} target="_blank" rel="noreferrer">
                     <Icon.github /> Star on GitHub
                   </Button>
@@ -139,23 +140,18 @@ export function CTA() {
                     textTransform: 'uppercase',
                     marginBottom: 10,
                   }}>
-                  # 60 seconds to first endpoint
+                  # in an empty folder
                 </div>
                 <div>
                   <span className="ag-prompt" />
-                  composer require <span className="ag-str">rhino-project/rhino-laravel</span>
+                  <span className="ag-kw">/rhino</span>
                 </div>
-                <div>
-                  <span className="ag-prompt" />
-                  php artisan <span className="ag-fn">rhino:install</span>
-                </div>
-                <div>
-                  <span className="ag-prompt" />
-                  php artisan <span className="ag-fn">rhino:generate</span>{' '}
-                  <span className="ag-str">Post</span>
+                <div style={{color: 'var(--ag-fg-muted)', marginTop: 8}}>
+                  Asks about your app, installs the stack you choose, plans the work, and builds it
+                  with tests.
                 </div>
                 <div style={{color: 'var(--ag-accent)', marginTop: 8}}>
-                  → 8 endpoints ready at /api/posts
+                  → ask “what’s the status?” at any time
                 </div>
               </div>
             </Reveal>

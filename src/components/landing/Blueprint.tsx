@@ -281,7 +281,7 @@ export function Blueprint() {
               borderRadius: 14,
               background: 'linear-gradient(180deg, var(--ag-bg-1), var(--ag-bg-0))',
               display: 'grid',
-              gridTemplateColumns: 'repeat(4, 1fr)',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
               gap: 32,
             }}>
             {(

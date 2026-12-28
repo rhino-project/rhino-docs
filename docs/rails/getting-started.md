@@ -38,6 +38,9 @@ The installer will walk you through:
 - Enabling multi-tenant support (organizations, roles)
 - Enabling audit trail (change logging)
 
+It writes `config/initializers/rhino.rb` with an active route group for the mode you chose: `:tenant` with
+your organization column, or `:default`. If a migration fails, the installer says so and skips the seeders.
+
 ## The mental model
 
 Rhino **derives your API from declarations**, not from controllers. You register a model, declare what

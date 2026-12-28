@@ -14,13 +14,11 @@ Multi-tenancy is configured via [Route Groups](./route-groups). Use a `tenant` r
 Enable multi-tenancy by adding a `tenant` route group and a `multiTenant` block in `src/rhino.config.ts`:
 
 ```ts title="src/rhino.config.ts"
-import { ResolveOrganizationMiddleware } from '@rhino-dev/rhino-nestjs';
-
 // Inside the RhinoConfig object passed to RhinoModule.forRoot()
 routeGroups: {
+  auth: { prefix: 'auth', models: [], skipAuth: true }, // sign-in
   tenant: {
     prefix: ':organization',
-    middleware: [ResolveOrganizationMiddleware],
     models: '*',
   },
 },
@@ -31,6 +29,10 @@ multiTenant: {
   userOrganizationModel: 'userRole',
 },
 ```
+
+The organization in the URL is resolved in `main.ts`, by `createTenantRouteRewrite`, after a small
+middleware that identifies the user. Both are required: see
+[Getting Started → Bootstrap](./getting-started#bootstrap) for the complete file.
 
 ### Config Options
 
@@ -107,15 +109,13 @@ The config remains the single source of truth: the named group's own `tenant: fa
 
 ### URL Prefix Mode
 
-Use a `tenant` route group with a parameterized prefix:
+Use a `tenant` route group with a parameterized prefix, and `createTenantRouteRewrite` in
+[`main.ts`](./getting-started#bootstrap):
 
 ```ts title="src/rhino.config.ts"
-import { ResolveOrganizationMiddleware } from '@rhino-dev/rhino-nestjs';
-
 routeGroups: {
   tenant: {
     prefix: ':organization',
-    middleware: [ResolveOrganizationMiddleware],
     models: '*',
   },
 },
@@ -131,7 +131,7 @@ PUT    /api/:organization/posts/:id
 DELETE /api/:organization/posts/:id
 ```
 
-`ResolveOrganizationMiddleware` extracts the `:organization` parameter and looks up the Organization model by the configured identifier column.
+`createTenantRouteRewrite` looks up the organization by the configured identifier column, checks that the user is a member, and sets `req.organization`.
 
 ### Subdomain Mode
 
@@ -232,7 +232,7 @@ Deeper chains are also supported (e.g., `Reply -> comment -> post -> organizatio
 
 The controller applies organization scoping using the following order of precedence:
 
-1. **Resource IS the Organization model** -- restrict to the current org's primary key
+1. **Resource IS the Organization model** (`multiTenant.organizationModel`) -- restrict to the current org's primary key, so every other organization is a `404`, whatever the user's permissions
 2. **Model has an `organizationId` column** -- simple `WHERE organizationId = ?`
 3. **`owner` chain is configured / auto-detected** -- walk the named relation(s) to a model with `organizationId` and filter via a nested relation condition
 4. **No relationship found** -- model is global (no scope applied)

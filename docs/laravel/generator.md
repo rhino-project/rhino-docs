@@ -38,7 +38,7 @@ The installer walks you through:
 ### 2. Feature Selection
 - **Multi-tenant support** — creates organizations, roles, user_roles tables, and middleware
 - **Audit trail** — creates audit_logs migration
-- **Cursor AI toolkit** — sets up AI rules, skills, and agents
+- **AI skill** — installs the [Rhino skill](../intro.md#start-with-your-ai-assistant) for Claude Code, Cursor or Codex
 
 ### 3. Multi-Tenant Options (if enabled)
 - **Resolution strategy**: route prefix vs subdomain

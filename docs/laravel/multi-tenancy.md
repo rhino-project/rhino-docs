@@ -18,6 +18,20 @@ During `php artisan rhino:install`, select **Yes** when asked about multi-tenant
 - Role and organization seeders
 - `OrganizationPolicy`, `RolePolicy`, and `UserPolicy` (the User policy maps the User model to the `users` permission slug — required for `?include=` on User-typed relations like `assignee`/`author`/`owner`)
 
+The generated policies follow the normal [permission checks](./policies), with two additions:
+
+- **Roles are read-only through the API**, even for a user with `*`. The `roles` table is shared by every
+  organization, so a change made by one would affect them all. Reading needs `roles.index` and `roles.show`.
+  Change roles in a seeder or in your own code; what a role may do in one organization is set in
+  `org_role_permissions`.
+- **An organization can only be viewed, updated or deleted by a member** who also has the matching
+  `organizations.*` permission.
+
+:::warning `$exceptActions` is not enough to protect a model
+It removes the model's own routes, but [nested operations](./nested-operations) write through the policy.
+To make a model read-only, deny the write methods in its policy, as `RolePolicy` does.
+:::
+
 Or configure it manually in `config/rhino.php`:
 
 ```php title="config/rhino.php"

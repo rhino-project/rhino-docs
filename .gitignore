@@ -7,6 +7,9 @@
 # Generated files
 .docusaurus
 .cache-loader
+/static/skills/rhino.tar.gz
+/static/skills/rhino.zip
+/static/skills/rhino/manifest.json
 
 # Misc
 .DS_Store

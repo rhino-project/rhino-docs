@@ -34,10 +34,19 @@ php artisan rhino:install
 
 The installer will walk you through:
 
-- Publishing config and routes
+- Publishing config and routes, and registering them in `bootstrap/app.php`
 - Enabling multi-tenant support (organizations, roles)
+- Without multi-tenancy, preparing `User` for a single-tenant API: the Sanctum token table, the
+  `HasApiTokens` and `HasPermissions` traits, and a `users.permissions` column
 - Enabling audit trail (change logging)
-- Setting up the AI toolkit (rules, skills, agents)
+- Installing the [Rhino AI skill](../intro.md#start-with-your-ai-assistant)
+
+:::tip Permissions in a single-tenant app
+`users.permissions` is a JSON list such as `["posts.index", "posts.show"]`, or `["*"]`. It is deliberately
+not in `$fillable`, so a request can never change it: assign it in a seeder or in your own code. In a
+multi-tenant app, permissions come from the user's role in the organization instead. See
+[Policies](./policies).
+:::
 
 ## The mental model
 

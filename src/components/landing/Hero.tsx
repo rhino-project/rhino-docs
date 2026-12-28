@@ -1,48 +1,8 @@
 import React, {useState, useEffect, useRef} from 'react';
-import {Reveal, CodeWindow, CopyButton, Tabs, Eyebrow, Button, Icon, type Tab} from './Primitives';
+import {Reveal, CodeWindow, Eyebrow, Button, Icon} from './Primitives';
+import {SkillInstall} from './SkillInstall';
 
 const GITHUB_URL = 'https://github.com/rhino-project';
-
-const INSTALL: Record<string, {cmd: string}> = {
-  laravel: {cmd: 'composer require rhino-project/rhino-laravel'},
-  rails: {cmd: 'bundle add rhino'},
-  nestjs: {cmd: 'npm install @rhino-project/rhino-nestjs'},
-  react: {cmd: 'npm install @rhino-project/rhino-react'},
-};
-
-function InstallWidget() {
-  const [fw, setFw] = useState('laravel');
-  const tabs: Tab[] = [
-    {id: 'laravel', label: 'Laravel'},
-    {id: 'rails', label: 'Rails'},
-    {id: 'nestjs', label: 'NestJS'},
-    {id: 'react', label: 'React'},
-  ];
-  const entry = INSTALL[fw];
-  return (
-    <div style={{display: 'flex', flexDirection: 'column', gap: 10}}>
-      <Tabs tabs={tabs} value={fw} onChange={setFw} />
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '14px 16px',
-          border: '1px solid var(--ag-line)',
-          borderRadius: 10,
-          background: 'var(--ag-bg-term)',
-          fontFamily: 'var(--ag-font-mono)',
-          fontSize: 13.5,
-        }}>
-        <span style={{color: 'var(--ag-accent)'}}>$</span>
-        <span style={{color: 'var(--ag-fg)', flex: 1, overflow: 'auto', whiteSpace: 'nowrap'}}>
-          {entry.cmd}
-        </span>
-        <CopyButton text={entry.cmd} />
-      </div>
-    </div>
-  );
-}
 
 /* Typewriter */
 type Part = {text: string; cls?: string};
@@ -110,63 +70,42 @@ function renderFullParts(parts: Part[]) {
   ));
 }
 
+const ask = (text: string): Line => ({
+  type: 'output',
+  parts: [{text: '● ', cls: 'ag-fn'}, {text}],
+  delay: 520,
+});
+const answer = (text: string): Line => ({
+  type: 'typed',
+  parts: [{text: '', cls: 'ag-prompt'}, {text, cls: 'ag-str'}],
+  delay: 380,
+});
+const done = (label: string, detail: string): Line => ({
+  type: 'output',
+  parts: [{text: '  ✓ ', cls: 'ag-output-ok'}, {text: label.padEnd(10), cls: 'ag-pun'}, {text: detail, cls: 'ag-path'}],
+  delay: 260,
+});
+const blank: Line = {type: 'output', parts: [{text: ' '}]};
+
 const HERO_LINES: Line[] = [
-  {
-    type: 'typed',
-    parts: [
-      {text: '❯ ', cls: 'ag-prompt'},
-      {text: 'php artisan ', cls: 'ag-pun'},
-      {text: 'rhino:blueprint', cls: 'ag-fn'},
-      {text: ' contracts.yaml', cls: 'ag-str'},
-    ],
-    delay: 220,
-  },
-  {type: 'output', parts: [{text: '  ✓ ', cls: 'ag-output-ok'}, {text: 'Model', cls: 'ag-pun'}, {text: '      app/Models/Contract.php', cls: 'ag-path'}]},
-  {type: 'output', parts: [{text: '  ✓ ', cls: 'ag-output-ok'}, {text: 'Migration', cls: 'ag-pun'}, {text: '  database/migrations/2026_..._contracts.php', cls: 'ag-path'}]},
-  {type: 'output', parts: [{text: '  ✓ ', cls: 'ag-output-ok'}, {text: 'Policy', cls: 'ag-pun'}, {text: '     app/Policies/ContractPolicy.php', cls: 'ag-path'}]},
-  {type: 'output', parts: [{text: '  ✓ ', cls: 'ag-output-ok'}, {text: 'Factory', cls: 'ag-pun'}, {text: '    database/factories/ContractFactory.php', cls: 'ag-path'}]},
-  {type: 'output', parts: [{text: '  ✓ ', cls: 'ag-output-ok'}, {text: 'Tests', cls: 'ag-pun'}, {text: '      tests/Feature/ContractTest.php', cls: 'ag-path'}]},
-  {type: 'output', parts: [{text: '  ✓ ', cls: 'ag-output-ok'}, {text: 'Seeder', cls: 'ag-pun'}, {text: '     database/seeders/ContractSeeder.php', cls: 'ag-path'}]},
-  {type: 'output', parts: [{text: ''}]},
-  {
-    type: 'output',
-    parts: [
-      {text: '  Done. ', cls: 'ag-output-ok'},
-      {text: '6 files generated from YAML — ', cls: 'ag-output'},
-      {text: 'zero AI tokens used.', cls: 'ag-cm'},
-    ],
-    delay: 420,
-  },
-  {type: 'output', parts: [{text: ''}]},
-  {
-    type: 'typed',
-    parts: [
-      {text: '❯ ', cls: 'ag-prompt'},
-      {text: 'curl ', cls: 'ag-pun'},
-      {text: '-X POST ', cls: 'ag-kw'},
-      {text: 'https://acme.api.dev/contracts', cls: 'ag-str'},
-    ],
-    delay: 240,
-  },
-  {type: 'output', parts: [{text: '  {', cls: 'ag-pun'}]},
-  {type: 'output', parts: [{text: '    "id":', cls: 'ag-key'}, {text: ' "ctr_01H…K9"', cls: 'ag-str'}, {text: ',', cls: 'ag-pun'}]},
-  {type: 'output', parts: [{text: '    "title":', cls: 'ag-key'}, {text: ' "MSA — Northwind"', cls: 'ag-str'}, {text: ',', cls: 'ag-pun'}]},
-  {type: 'output', parts: [{text: '    "total_value":', cls: 'ag-key'}, {text: ' 240000', cls: 'ag-num'}, {text: ',', cls: 'ag-pun'}]},
-  {type: 'output', parts: [{text: '    "status":', cls: 'ag-key'}, {text: ' "draft"', cls: 'ag-str'}, {text: ',', cls: 'ag-pun'}]},
-  {
-    type: 'output',
-    parts: [
-      {text: '    "_meta":', cls: 'ag-key'},
-      {text: ' { ', cls: 'ag-pun'},
-      {text: '"policy":', cls: 'ag-key'},
-      {text: ' "ContractPolicy"', cls: 'ag-str'},
-      {text: ', ', cls: 'ag-pun'},
-      {text: '"scope":', cls: 'ag-key'},
-      {text: ' "org:acme"', cls: 'ag-str'},
-      {text: ' }', cls: 'ag-pun'},
-    ],
-  },
-  {type: 'output', parts: [{text: '  }', cls: 'ag-pun'}]},
+  {type: 'typed', parts: [{text: '', cls: 'ag-prompt'}, {text: '/rhino', cls: 'ag-kw'}], delay: 420},
+  blank,
+  ask('What are you building?'),
+  answer('A help desk for several companies'),
+  blank,
+  ask('Which stack? Laravel, Rails or NestJS'),
+  answer('Laravel, with a React app'),
+  blank,
+  ask('Who uses it, and what can each one see?'),
+  answer('Admins see all. Agents, only their tickets'),
+  blank,
+  done('Server', 'Laravel + Rhino'),
+  done('Client', 'React, signed in to the API'),
+  done('Roles', 'admin, agent'),
+  done('Checked', 'agent opens another ticket: 404'),
+  done('Plan', '.rhino/ with 18 tasks'),
+  blank,
+  ask('Ready. Start with the ticket list?'),
 ];
 
 function HeroTerminal() {
@@ -200,7 +139,7 @@ function HeroTerminal() {
   return (
     <div ref={ref}>
       <CodeWindow
-        title="~/acme  —  zsh"
+        title="~/help-desk"
         glow
         actions={
           <span
@@ -270,7 +209,7 @@ export function Hero() {
             display: 'grid',
             gridTemplateColumns: 'minmax(0,1.05fr) minmax(0,1fr)',
             gap: 64,
-            alignItems: 'center',
+            alignItems: 'start',
           }}>
           <div>
             <Reveal>
@@ -299,15 +238,15 @@ export function Hero() {
             </Reveal>
 
             <Reveal delay={240}>
-              <div style={{marginTop: 32, maxWidth: 480}}>
-                <InstallWidget />
+              <div style={{marginTop: 32, maxWidth: 560}}>
+                <SkillInstall />
               </div>
             </Reveal>
 
             <Reveal delay={320}>
-              <div style={{marginTop: 24, display: 'flex', gap: 10, flexWrap: 'wrap'}}>
+              <div style={{marginTop: 28, display: 'flex', gap: 10, flexWrap: 'wrap'}}>
                 <Button variant="primary" href="#demo">
-                  Get started <Icon.arrow className="ag-arrow" />
+                  See the demo <Icon.arrow className="ag-arrow" />
                 </Button>
                 <Button href={GITHUB_URL} target="_blank" rel="noreferrer">
                   <Icon.github /> Star on GitHub

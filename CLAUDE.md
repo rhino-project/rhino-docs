@@ -29,7 +29,7 @@ Absolute path to the docs in this checkout:
 ```
 
 Everything else in this repo is the site itself — `src/` (React components and landing pages),
-`static/` (assets, the `rhino-init` skill, and `/server/*` redirect stubs), `sidebars.ts`,
+`static/` (assets, the `rhino` skill in `static/skills/rhino/`, packed by `scripts/pack-skill.mjs`, and `/server/*` redirect stubs), `sidebars.ts`,
 `docusaurus.config.ts`.
 
 ## Rule: getting-started is always current

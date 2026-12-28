@@ -10,6 +10,25 @@ Rhino is a full-stack library that turns your models into a complete REST API â€
 
 **Register a model. Get an API. Use a hook.**
 
+## Start with your AI assistant
+
+The Rhino skill takes you from an empty folder to a tested app. It asks who will use the app, what each role may do, and which stack you want. Then it installs everything, writes the plan in a `.rhino/` folder, and builds it task by task.
+
+1. Get the skill. For Claude Code:
+
+   ```bash
+   mkdir -p ~/.claude/skills && curl -fsSL https://rhino-project.org/skills/rhino.tar.gz | tar -xz -C ~/.claude/skills
+   ```
+
+   For Cursor use `~/.cursor/skills`, and for Codex `~/.agents/skills`. You can also download [the zip](pathname:///skills/rhino.zip) and unpack it there.
+
+2. Open an empty folder, or an existing Rhino project, in your assistant.
+3. Type `/rhino` (in Codex, `$rhino`).
+
+You can stop at any time and continue in another session: the plan and the last checkpoint are in `.rhino/`. Ask "what's the status?" to see how much is done and what comes next.
+
+If you prefer to install the libraries yourself, follow the guide for your stack.
+
 ## Pick your stack
 
 Jump straight to the docs for your framework:
