@@ -27,6 +27,8 @@ The Rhino skill takes you from an empty folder to a tested app. It asks who will
 
 You can stop at any time and continue in another session: the plan and the last checkpoint are in `.rhino/`. Ask "what's the status?" to see how much is done and what comes next.
 
+When the plan is ready, the skill asks if you want the Rhino dashboard. It is one page, `.rhino/status.html`, that you open in your browser. It shows the progress, the task board, the permissions of each role, the decisions, and anything waiting for you. Say "update the status page" when you want it refreshed, or "install the dashboard" if you said no before. The plan stays out of git, so it is only on your computer.
+
 If you prefer to install the libraries yourself, follow the guide for your stack.
 
 ## Pick your stack

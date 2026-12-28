@@ -13,14 +13,16 @@ Your job is the whole path: understand the product, write it down, build it in s
 
 1. Find the project root: the folder that holds the server and the clients, or the server itself if it is alone in the repository. Look for `.rhino/checkpoint.md` there. A `server/.rhino/` with only `blueprints/` or `BLUEPRINT.md` belongs to the code generator and does not mark the root.
 2. If `.rhino/` holds a plan, run `node <this skill>/scripts/rhino-status.mjs --root <project root>` and read `checkpoint.md`. That is the truth about where the work stopped, not your memory.
-3. Choose the route:
+3. If there is a plan, but no `.rhino/status.html` and no answer about it in `decisions.md`, offer the dashboard once (see [The dashboard](#the-dashboard)).
+4. Choose the route:
 
 | Situation | Do this |
 |---|---|
 | Empty folder, or "start / install / new app" | [references/install.md](references/install.md), then discovery, then planning |
-| Rhino app without a plan in `.rhino/` | Read the code first and check the scaffold gaps in [references/install.md](references/install.md), since many apps still have them. Then a short discovery for what the code cannot tell you, then planning |
+| Rhino app without a plan in `.rhino/` | The plan is not in git, so ask whether one exists on another computer. If not: read the code first and check the scaffold gaps in [references/install.md](references/install.md), since many apps still have them. Then a short discovery for what the code cannot tell you, then planning |
 | "Continue", "resume", "keep going" | Resume from `checkpoint.md` (see [references/planning.md](references/planning.md)) |
 | "Status?", "how much is done?", "what's left?" | Run the status script and answer in the user's terms. Change nothing |
+| "Show me", "install the dashboard", "update the status page" | Run the status script with `--page` and give the user the path of `.rhino/status.html` (see below) |
 | New feature or change | Add or update tasks, then the build loop below |
 | Review | [references/review.md](references/review.md) |
 | A small fix or a question | Just do it, following the rules below. Record it in the checkpoint if there is a plan |
@@ -84,6 +86,28 @@ Work gets interrupted: context fills up, sessions end, people close laptops. Ass
 Update `.rhino/checkpoint.md` when you start a task, finish one, get blocked, make a decision, or are about to do something long. It must let someone with no memory of this conversation continue in five minutes: current task, what works, what is half-done and where, the exact next step, and how to run things. Then add one line to `journal.md`.
 
 Never write "done" for something you did not verify. An honest "tests written, not run" is useful; a false "done" costs the next session hours.
+
+## The dashboard
+
+`.rhino/status.html` is an optional dashboard for the user: progress, task board, permissions, what waits for them, how to run the app, decisions, activity, and how you work. It is one plain HTML file they open with a double click.
+
+**Ask before installing it.** When the user approves the plan, ask once, in their language:
+
+> Do you want the Rhino dashboard? It is a page on your computer that shows the progress, the tasks and what I need from you. It is one file, nothing else is installed, and I only update it when you ask.
+
+Recommend yes. Write the answer in `decisions.md`, so no later session asks again. If they say no, do not create it, and do not mention it again unless they do. If they already asked for it, skip the question.
+
+This command installs it, and later updates it, from the files in `.rhino/`:
+
+```bash
+node <this skill>/scripts/rhino-status.mjs --root <project root> --page
+```
+
+After installing it, tell the user where it is and that "update the status page" refreshes it. Then update it **only when they ask**. It is not part of the build loop or of a checkpoint. Never edit it by hand: correct the file in `.rhino/` that is wrong, then run the command.
+
+## Keep the plan out of git
+
+The plan, the status page and the screenshots are the user's, not the repository's. Before writing the first file in `.rhino/`, add it to `.gitignore` as [references/planning.md](references/planning.md) shows, and check it. The code generator's own files (`blueprints/`, `BLUEPRINT.md`, `_roles.yaml`) stay in git. If the user wants to share the plan, leave it in git and record that in `decisions.md`.
 
 ## Work with the user
 

@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<!--
+  The Rhino dashboard. It lives in .rhino/status.html and works by double-clicking it: no server, no network.
+
+  To update it:  node <skill>/scripts/rhino-status.mjs --root <project root> --page
+  The script reads the files in .rhino/ and rewrites this whole file, so edit those files and not this one.
+
+  Without Node, copy this template to .rhino/status.html and replace the {} in the "rhino-data" script below:
+  {
+    "project": "", "summary": "", "branch": "", "generated": "2026-01-31T14:05:00Z",
+    "milestones": [{ "id": "1", "name": "" }],
+    "tasks": [{ "id": "M1-01", "title": "", "milestone": "1", "status": "todo|doing|blocked|review|done|dropped",
+                "size": "S|M|L", "goal": "", "criteria": [{ "text": "", "done": false }],
+                "dependsOn": ["M0-01"], "file": "tasks/M1-01-name.md", "images": ["evidence/M1-01-list.png"] }],
+    "checkpoint": [{ "label": "Now", "text": "" }],
+    "decisions": [{ "date": "", "decision": "", "why": "", "source": "" }],
+    "journal": [{ "date": "", "text": "" }],
+    "access": { "matrix": [["Resource", "admin"], ["tickets", "ISCUDT"]], "rows": [], "fields": [] },
+    "problems": [""]
+  }
+  Tables are lists of rows, the header first. Write every "<" in the data as \u003c.
+  The page works out the percentages by itself.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rhino dashboard</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(oklch(.975 .005 240),oklch(.14 .008 250));--card:light-dark(#fff,oklch(.17 .009 250));--raise:light-dark(oklch(.96 .008 240),oklch(.21 .01 250));
+  --side:light-dark(#fff,oklch(.12 .007 250));
+  --ink:light-dark(#0a1328,oklch(.97 .004 250));--soft:light-dark(oklch(.46 .025 255),oklch(.76 .008 250));
+  --line:light-dark(oklch(.9 .012 245),oklch(.27 .01 250));--edge:light-dark(oklch(.6 .03 250),oklch(.5 .014 250));
+  --accent:light-dark(oklch(.5 .12 235),oklch(.86 .17 230));--fill:oklch(.86 .17 230);--glow:light-dark(oklch(.8 .13 220/.22),oklch(.86 .17 230/.14));--grid:light-dark(#0a132808,#ffffff07);
+  --done:light-dark(oklch(.63 .14 232),oklch(.86 .17 230));--review:light-dark(#e5a100,#febc2e);--blocked:#ff5f57;--on:#0a1328;--ask:light-dark(oklch(.5 .11 70),#febc2e);
+  --mono:"JetBrains Mono","Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Geist,Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0}ul,ol{padding:0;list-style:none}
+h1{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.2;overflow-wrap:anywhere}
+h2{font-size:15px;font-weight:600;line-height:1.3}
+h3{font-size:14px;font-weight:600;line-height:1.35}
+a{color:var(--accent)}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left}
+code,.mono{font-family:var(--mono);font-size:13px;overflow-wrap:anywhere}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.soft{color:var(--soft)}.sm{font-size:13.5px}
+.vh{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+
+.app{display:grid;grid-template-columns:216px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:22px;padding:18px 12px;background:var(--side);border-right:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font:500 15px var(--mono);padding:0 8px}
+.logo i{width:24px;height:24px;border-radius:6px;background:var(--fill);color:var(--on);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px;box-shadow:0 0 20px -2px var(--glow)}
+.nav{display:grid;gap:2px}
+.nav button{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border-radius:8px;color:var(--soft)}
+.nav :focus-visible{outline-offset:-2px}
+.nav button:hover{color:var(--ink)}
+.nav [aria-current]{background:var(--raise);color:var(--ink);font-weight:500}
+.nav svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.nav [aria-current] svg{color:var(--accent)}
+.nav em{margin-left:auto;font:13px var(--mono);color:var(--soft)}
+.foot{margin-top:auto;display:grid;gap:12px}
+.theme{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.theme button{min-height:34px;border-radius:6px;color:var(--soft);text-align:center;font-size:14px}
+.theme [aria-pressed=true]{background:var(--raise);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+
+.main{padding:0 24px 32px;background:
+  radial-gradient(900px 420px at 45% -120px,var(--glow),transparent) no-repeat,
+  linear-gradient(var(--grid) 1px,transparent 1px) 0 0/48px 48px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/48px 48px}
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;padding:18px 0 16px}
+.bar>div:first-child{flex:1 1 320px}
+.bar p{color:var(--soft);font-size:14px;margin-top:2px}
+.bar .info{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tag{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--soft);font-size:13.5px}
+.tag.old{color:var(--ask);border-color:currentColor}
+.go{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:8px;background:var(--fill);color:var(--on);font-weight:550;font-size:14px}
+
+.view{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;align-items:stretch}
+.card{grid-column:span 12;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.card>header{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--soft)}
+.card>header h2{color:var(--ink)}
+.link{color:var(--accent);font-size:13.5px;min-height:24px}
+.link:hover{text-decoration:underline}
+.none{color:var(--soft);font-size:14px}
+.md ul{display:grid;gap:5px}.md li{padding-left:14px;position:relative}.md li::before{content:"";position:absolute;left:1px;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--edge)}
+.md p+p,.md p+ul,.md ul+p{margin-top:6px}
+
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none;border:2px solid var(--edge)}
+.dot.done,.dot.doing,.dot.review,.dot.blocked{border:0}
+.dot.done{background:var(--done)}.dot.doing{background:var(--ink)}.dot.review{background:var(--review)}.dot.blocked{background:var(--blocked)}.dot.dropped{border-style:dashed}
+
+.gauge{display:grid;grid-template-columns:minmax(120px,148px) minmax(0,1fr);gap:18px;align-items:center;flex:1}
+.ring{position:relative;display:grid;place-items:center}
+.ring svg{width:100%;display:block;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:11;stroke:var(--raise)}
+.ring b{position:absolute;font-size:36px;font-weight:600;letter-spacing:-.04em}
+.ring small{font-size:17px;color:var(--soft)}
+.legend button{display:flex;align-items:center;gap:9px;width:100%;min-height:28px;border-radius:6px;font-size:14px}
+.legend button:hover span{text-decoration:underline}
+.legend b{margin-left:auto;font:500 14px var(--mono)}
+.now-title{font-size:19px;font-weight:600;line-height:1.3;letter-spacing:-.015em}
+.meter{height:6px;border-radius:3px;background:var(--raise);overflow:hidden}.meter i{display:block;height:100%;background:var(--done)}
+.next{margin-top:auto;padding:11px 13px;border-radius:8px;background:var(--raise);font-size:14.5px}
+.next b{display:block;font-size:13px;color:var(--accent);font-weight:600;margin-bottom:2px}
+.wait{border-color:color-mix(in oklab,var(--review) 60%,var(--line));background:color-mix(in oklab,var(--review) 6%,var(--card))}
+.wait h2{color:var(--ask)!important}
+
+.stage+.stage{border-top:1px solid var(--line);padding-top:12px}
+.stage>div:first-child{display:flex;justify-content:space-between;gap:12px;margin-bottom:7px;font-size:14px}
+.stage span{flex:none}
+.cells{display:flex;gap:3px}
+.cell{flex:2 1 0;height:30px;border:1px solid var(--edge);border-radius:5px;font:500 13px var(--mono);text-align:center;overflow:hidden}
+.cell.S{flex-grow:1}.cell.L{flex-grow:4}
+.cell.done,.cell.review,.cell.blocked{color:var(--on);border-color:transparent}
+.cell.done{background:var(--done)}.cell.review{background:var(--review)}.cell.blocked{background:var(--blocked)}
+.cell.doing{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.cell.dropped{border-style:dashed;color:var(--soft);text-decoration:line-through}
+.cell.ghost{border-style:dashed;border-color:var(--line);pointer-events:none}
+.steps{counter-reset:n;display:grid;gap:12px}
+.steps li{counter-increment:n;padding-left:36px;position:relative;min-height:26px}
+.steps li::before{content:counter(n);position:absolute;left:0;top:-1px;width:25px;height:25px;border-radius:7px;background:var(--raise);color:var(--accent);display:grid;place-items:center;font:500 13px var(--mono)}
+.cell:hover,.item:hover{box-shadow:0 0 0 2px var(--accent)}
+
+.run li{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.run li:first-child{border:0;padding-top:0}
+.run a{overflow-wrap:anywhere}
+.copy{color:var(--accent);font-size:13.5px;min-height:24px}
+
+.bars{display:flex;align-items:flex-end;gap:4px;height:64px}
+.bars i{flex:1;border-radius:3px 3px 0 0;background:var(--done);min-height:3px}.bars .z{background:var(--raise)}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin-top:-6px}
+.feed li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;padding:7px 0;font-size:14px;border-top:1px solid var(--line)}
+.feed time{color:var(--soft);font-size:13.5px}
+.feed button{color:var(--accent);font:13px var(--mono)}.feed button:hover{text-decoration:underline}
+
+.tools{grid-column:span 12;display:flex;flex-wrap:wrap;gap:8px}
+.tools input,.tools select{font:inherit;font-size:16px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);max-width:100%}
+.tools input{flex:1 1 220px;max-width:340px}
+.board{grid-column:span 12;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(172px,1fr);gap:12px;overflow-x:auto;padding:2px 2px 10px;align-items:start}
+.col{background:color-mix(in oklab,var(--card) 60%,var(--bg));border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:8px}
+.col>header{display:flex;align-items:center;gap:8px;padding:2px 4px;font-size:14px;font-weight:600}
+.col>header span{margin-left:auto;font:13px var(--mono);color:var(--soft)}
+.item{display:grid;gap:8px;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:var(--card);font-size:14px;line-height:1.4}
+.item footer{display:flex;align-items:center;gap:8px;font:13px var(--mono);color:var(--soft)}
+.item footer span:last-child{margin-left:auto}
+
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:500;color:var(--soft);font-size:13.5px;white-space:nowrap}
+th,td{padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.can{display:flex;gap:3px}
+.can i{width:23px;height:23px;border-radius:5px;display:grid;place-items:center;font:500 13px var(--mono);background:var(--raise);color:var(--soft);opacity:.55}
+.can .y{background:var(--done);color:var(--on);opacity:1}
+.keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13.5px;color:var(--soft)}.keys b{font:600 13px var(--mono);color:var(--ink)}
+
+.flow{display:flex;flex-wrap:wrap;gap:10px 0;align-items:stretch}
+.flow li{flex:1 1 170px;display:flex;align-items:center}
+.flow li>div{flex:1;border:1px solid var(--line);border-radius:9px;padding:11px 13px;background:var(--raise)}
+.flow li:not(:last-child)::after{content:"";flex:none;width:7px;height:7px;margin:0 11px 0 7px;border:solid var(--edge);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.flow h3{display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.sizes{display:flex;gap:3px;align-items:end}
+.sizes div{flex:1;text-align:center;font-size:13.5px;color:var(--soft)}.sizes div:nth-child(2){flex:2}.sizes div:nth-child(3){flex:4}
+.sizes b{display:block;height:30px;line-height:30px;border-radius:5px;background:var(--done);color:var(--on);font:500 13px/30px var(--mono);margin-bottom:4px}
+.tick li{display:flex;gap:9px;padding:4px 0;font-size:14.5px}
+.box{width:16px;height:16px;margin-top:3px;border:2px solid var(--edge);border-radius:4px;flex:none;position:relative}
+.box.y{background:var(--done);border-color:var(--done)}
+.box.y::after{content:"";position:absolute;left:3.5px;top:0;width:4px;height:8px;border:solid var(--on);border-width:0 2px 2px 0;transform:rotate(45deg)}
+
+dialog{position:fixed;inset:0 0 0 auto;width:min(520px,100vw);max-width:none;height:100%;max-height:none;margin:0;padding:22px 24px;border:0;border-left:1px solid var(--line);background:var(--card);color:var(--ink);overflow-y:auto}
+dialog::backdrop{background:#04070dA6}
+dialog>header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+dialog>header button{margin-left:auto;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+dialog h2{font-size:20px;letter-spacing:-.015em}dialog h3{margin:20px 0 6px}
+dialog img{width:100%;border:1px solid var(--line);border-radius:8px;margin-top:8px;display:block}
+
+@media(min-width:760px){.s4{grid-column:span 6}.s5{grid-column:span 6}}
+@media(min-width:1180px){.s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s7{grid-column:span 7}.s8{grid-column:span 8}}
+@media(max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;border-right:0;border-bottom:1px solid var(--line)}
+  .foot{margin:0 0 0 auto}.theme button{padding:0 12px}
+  .nav{order:3;display:flex;width:100%;overflow-x:auto;scrollbar-width:none}.nav button{flex:none;min-height:44px}.nav em{margin-left:0}
+  .main{padding:0 16px 28px}
+}
+@media print{.side,.tools{display:none}.app{display:block}}
+</style>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('rhino-theme') || ''; } catch {}</script>
+</head>
+<body>
+<script type="application/json" id="rhino-data">{}</script>
+
+<div class="app">
+  <div class="side">
+    <div class="logo"><i>R</i><span>rhino<span class="soft">/dev</span></span></div>
+    <nav class="nav" id="nav" aria-label="Dashboard"></nav>
+    <div class="foot"><div class="theme" role="group" aria-label="Theme"><button data-theme-set="light">Light</button><button data-theme-set="dark">Dark</button></div></div>
+  </div>
+  <main class="main">
+    <div class="bar">
+      <div><h1 id="name">Rhino dashboard</h1><p id="lead"></p></div>
+      <div class="info" id="info"></div>
+    </div>
+    <div id="views"></div>
+  </main>
+</div>
+<dialog id="task" aria-labelledby="task-title"></dialog>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const cap = (v) => String(v ?? '').replace(/^./, (c) => c.toUpperCase());
+// Text from the plan: `code`, **bold** and links. Everything else is escaped.
+const inline = (v) => String(v ?? '').split(/(`[^`]+`|\*\*[^*]+\*\*|https?:\/\/[^\s`<>"')]+)/).map((part, i) =>
+  i % 2 === 0 ? esc(part)
+    : part[0] === '`' ? `<code>${esc(part.slice(1, -1))}</code>`
+      : part[0] === '*' ? `<b>${esc(part.slice(2, -2))}</b>`
+        : `<a href="${esc(part)}" target="_blank" rel="noreferrer">${esc(part)}</a>`).join('');
+const items = (v) => String(v ?? '').split('\n').map((line) => line.match(/^\s*[-*]\s+(.+)$/)?.[1]).filter(Boolean);
+const md = (v) => {
+  let out = '', list = false;
+  for (const line of String(v ?? '').split('\n')) {
+    const item = line.match(/^\s*[-*]\s+(.*)$/);
+    if (!line.trim()) continue;
+    if (!!item !== list) { out += item ? '<ul>' : '</ul>'; list = !!item; }
+    out += item ? `<li>${inline(item[1])}</li>` : `<p>${inline(line.trim())}</p>`;
+  }
+  return out + (list ? '</ul>' : '');
+};
+const none = (text) => `<p class="none">${text}</p>`;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+const STATUS = {
+  todo: ['Not started', 'Planned'],
+  doing: ['In progress', 'Being built now'],
+  review: ['To check', 'Built, not fully checked'],
+  blocked: ['Blocked', 'Needs something to continue'],
+  done: ['Done', 'Tested and seen working'],
+  dropped: ['Dropped', 'Not wanted anymore'],
+};
+const POINTS = { S: 1, M: 2, L: 4 };
+
+let data = {}, damaged = false;
+try { data = JSON.parse($('rhino-data').textContent); } catch { damaged = true; }
+const tasks = (data.tasks ?? []).map((t) => ({ ...t, id: String(t.id ?? ''), criteria: t.criteria ?? [], milestone: String(t.milestone ?? ''), status: STATUS[t.status] ? t.status : 'todo', size: POINTS[t.size] ? t.size : 'M' }));
+const sum = (list) => list.reduce((n, t) => n + POINTS[t.size], 0);
+const active = (list) => list.filter((t) => t.status !== 'dropped');
+const by = (status, list = tasks) => list.filter((t) => t.status === status);
+const percent = (list) => (active(list).length ? Math.floor((sum(by('done', list)) / sum(active(list))) * 100) : 0);
+const names = new Map((data.milestones ?? []).map((m) => [String(m.id), cap(m.name)]));
+const groups = [...new Set([...names.keys(), ...tasks.map((t) => t.milestone)])]
+  .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  .map((id) => ({ id, name: names.get(id) || `Milestone ${id}`, tasks: tasks.filter((t) => t.milestone === id) }))
+  .filter((g) => g.tasks.length);
+const checked = (t) => t.criteria.filter((c) => c.done).length;
+
+const parts = (data.checkpoint ?? []).filter((p) => /[^\s-]/.test(p.text ?? ''));
+const part = (pattern) => parts.find((p) => pattern.test(p.label))?.text ?? '';
+const waitingText = part(/waiting/i);
+const waiting = /^(nothing|none|no|n\/a)\W*$/i.test(waitingText.trim()) ? '' : waitingText;
+const journal = data.journal ?? [], decisions = data.decisions ?? [], problems = data.problems ?? [];
+const access = data.access ?? {};
+
+// Header
+if (data.project) { $('name').textContent = data.project; document.title = `${data.project}: Rhino dashboard`; }
+$('lead').innerHTML = damaged ? 'The data in this page is damaged. Ask your AI to update the status page.'
+  : data.summary ? inline(cap(data.summary)) : tasks.length ? '' : 'No plan yet. Type <code>/rhino</code> in your AI and say what you want to build.';
+const made = new Date(data.generated);
+const dated = data.generated && !isNaN(made);
+const hours = dated ? Math.max(0, (Date.now() - made) / 36e5) : 0;
+const ago = hours < 1 ? 'less than an hour ago' : hours < 24 ? `${plural(Math.floor(hours), 'hour')} ago` : `${plural(Math.floor(hours / 24), 'day')} ago`;
+$('info').innerHTML = `${data.branch ? `<span class="tag mono">${esc(data.branch)}</span>` : ''}
+  ${dated ? `<span class="tag ${hours >= 24 ? 'old' : ''}" title="${esc(made.toLocaleString())}">Updated ${ago}</span>` : ''}
+  <button class="go" data-copy="${tasks.length ? 'Update the status page' : '/rhino'}" title="Copies the words to paste in your AI">${tasks.length ? 'Copy update request' : 'Copy /rhino'}</button>`;
+
+// Overview
+const ring = () => {
+  const total = sum(active(tasks)) || 1, length = 2 * Math.PI * 52;
+  let at = 0;
+  return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/>${['done', 'review', 'doing', 'blocked'].map((s) => {
+    const size = (sum(by(s)) / total) * length;
+    const arc = size ? `<circle cx="60" cy="60" r="52" style="stroke:var(--${s === 'doing' ? 'ink' : s})" stroke-dasharray="${Math.max(size - 2, 1)} ${length}" stroke-dashoffset="${-at}"/>` : '';
+    at += size;
+    return arc;
+  }).join('')}</svg>`;
+};
+const current = by('doing')[0];
+const nowCard = () => {
+  const next = part(/next/i), now = part(/^now/i);
+  return `<section class="card s5"><header><h2>${tasks.length ? 'Building now' : 'Start here'}</h2>${current ? `<span class="mono">${esc(current.id)}</span>` : ''}</header>
+    ${current ? `<button class="now-title" data-task="${esc(current.id)}">${inline(current.title)}</button>
+      ${current.criteria.length ? `<div><div class="meter"><i style="width:${(checked(current) / current.criteria.length) * 100}%"></i></div><p class="soft sm" style="margin-top:6px">${checked(current)} of ${plural(current.criteria.length, 'check')} passed</p></div>` : ''}`
+      : now ? `<div class="md">${md(now)}</div>` : tasks.length ? none('Nothing in progress.') : `<ol class="steps"><li>Type <code>/rhino</code> in your AI and say what you want to build</li><li>Answer its questions and approve the plan</li><li>Say "update the status page" and see the work here</li></ol>`}
+    ${next ? `<div class="next md"><b>Next step</b>${md(next)}</div>` : ''}</section>`;
+};
+const runCard = () => {
+  const list = items(part(/how to run/i)).map((line) => {
+    const [, label, rest] = line.match(/^([^:`]{1,24}):\s+(.+)$/) ?? [, '', line];
+    const command = rest.match(/`([^`]+)`/)?.[1];
+    return `<li><span class="soft">${esc(label)}</span><span>${inline(rest)}</span>${command ? `<button class="copy" data-copy="${esc(command)}" aria-label="Copy ${esc(command)}">Copy</button>` : ''}</li>`;
+  });
+  return `<section class="card s4"><header><h2>Run it</h2></header>${list.length ? `<ul class="run">${list.join('')}</ul>` : none('Commands, addresses and demo logins appear here once the app is installed.')}</section>`;
+};
+const DAYS = 14, day = 864e5;
+const activity = () => {
+  const end = Date.parse(`${(dated ? new Date(made - made.getTimezoneOffset() * 6e4) : new Date()).toISOString().slice(0, 10)}T00:00:00Z`);
+  const counts = Array.from({ length: DAYS }, (_, i) => {
+    const date = new Date(end - (DAYS - 1 - i) * day).toISOString().slice(0, 10);
+    return { date, n: journal.filter((j) => j.date.startsWith(date)).length };
+  });
+  const max = Math.max(1, ...counts.map((c) => c.n));
+  return `<div class="bars" role="img" aria-label="${plural(counts.reduce((n, c) => n + c.n, 0), 'event')} in the last ${DAYS} days">${counts.map((c) => `<i class="${c.n ? '' : 'z'}" style="height:${(c.n / max) * 100}%" title="${c.date}: ${plural(c.n, 'event')}"></i>`).join('')}</div>
+    <div class="axis"><span>${short(counts[0].date)}</span><span>${short(counts.at(-1).date)}</span></div>`;
+};
+const short = (date) => {
+  const d = new Date(`${String(date).slice(0, 10)}T00:00:00Z`);
+  return isNaN(d) ? esc(date) : d.toLocaleDateString([], { month: 'short', day: 'numeric', timeZone: 'UTC' });
+};
+// Task ids at the start of a line open the task.
+const event = (text) => {
+  const task = tasks.find((t) => t.id && text.startsWith(`${t.id} `));
+  return task ? `<button data-task="${esc(task.id)}">${esc(task.id)}</button> ${inline(text.slice(task.id.length + 1))}` : inline(text);
+};
+const feed = (list) => `<ul class="feed">${list.map((j) => `<li><time>${short(j.date)}</time><span>${event(j.text)}</span></li>`).join('')}</ul>`;
+const other = parts.filter((p) => !/^now|next|waiting|how to run/i.test(p.label));
+
+const overview = () => `
+  <section class="card s4"><header><h2>Progress</h2><span class="sm">${by('done').length} of ${plural(active(tasks).length, 'task')}</span></header>
+    <div class="gauge"><div class="ring">${ring()}<b>${percent(tasks)}<small>%</small></b></div>
+    <ul class="legend">${Object.keys(STATUS).filter((s) => s !== 'dropped' || by(s).length).map((s) => `<li><button data-view="tasks"><i class="dot ${s}"></i><span>${STATUS[s][0]}</span><b>${by(s).length}</b></button></li>`).join('')}</ul></div></section>
+  ${nowCard()}
+  <section class="card s3 ${waiting ? 'wait' : ''}"><header><h2>Waiting for you</h2></header>${waiting ? `<div class="md">${md(waiting)}</div>` : none(tasks.length ? 'Nothing. Your AI has what it needs.' : 'Questions from your AI appear here.')}</section>
+  <section class="card s8"><header><h2>Milestones</h2>${groups.length ? '<button class="link" data-view="tasks">Open the board</button>' : ''}</header>
+    ${groups.length ? groups.map((g) => `<div class="stage"><div><h3>${inline(g.name)}</h3><span class="soft mono">${percent(g.tasks)}%</span></div><div class="cells">${g.tasks.map((t) =>
+      `<button class="cell ${t.status} ${t.size}" data-task="${esc(t.id)}" title="${esc(t.title)}" aria-label="${esc(`${t.id}, ${t.title}: ${STATUS[t.status][0]}`)}">${esc(t.id.split('-').pop())}</button>`).join('')}</div></div>`).join('')
+      : `${none('Each milestone gets a bar here, with one block per task.')}${[[2, 2, 1], [2, 4, 1, 2], [4, 2]].map((row) => `<div class="cells" aria-hidden="true">${row.map((n) => `<i class="cell ghost" style="flex-grow:${n}"></i>`).join('')}</div>`).join('')}`}</section>
+  ${runCard()}
+  <section class="card s4"><header><h2>Activity</h2>${journal.length ? '<button class="link" data-view="activity">See all</button>' : ''}</header>${activity()}${journal.length ? feed(journal.slice(0, 4)) : none('No events yet.')}</section>
+  <section class="card s4"><header><h2>Last checkpoint</h2></header>${other.length ? other.map((p) => `<div><h3>${esc(p.label)}</h3><div class="md sm">${md(p.text)}</div></div>`).join('') : none('What works, what is half-done, and what to watch out for.')}</section>
+  <section class="card s4">${decisions.length ? `<header><h2>Latest decisions</h2><button class="link" data-view="decisions">See all</button></header>${feed(decisions.slice(0, 4).map((d) => ({ date: d.date, text: d.decision })))}` : ''}<header><h2>Plan check</h2></header>${!tasks.length ? none('Mistakes in the plan show up here, such as a task marked done with open checks.')
+    : problems.length ? `<div class="md sm">${md(problems.map((p) => `- ${p}`).join('\n'))}</div>` : '<ul class="tick"><li><i class="box y"></i>No contradictions found in the plan</li></ul>'}
+    </section>`;
+
+// Tasks
+let query = '', only = '';
+const columns = () => {
+  const match = (t) => (!only || t.milestone === only) && `${t.id} ${t.title}`.toLowerCase().includes(query.toLowerCase());
+  return Object.keys(STATUS).filter((s) => s !== 'dropped' || by(s).length).map((s) => {
+    const list = by(s).filter(match);
+    return `<section class="col"><header><i class="dot ${s}"></i>${STATUS[s][0]}<span>${list.length}</span></header>${list.map((t) =>
+      `<button class="item" data-task="${esc(t.id)}">${inline(t.title)}<footer><span>${esc(t.id)}</span><span title="Size">${t.size}</span><span>${t.criteria.length ? `${checked(t)}/${t.criteria.length}` : ''}</span></footer></button>`).join('')}</section>`;
+  }).join('');
+};
+const board = () => `<div class="tools"><input id="find" type="search" placeholder="Find a task" aria-label="Find a task" value="${esc(query)}">
+  <select id="only" aria-label="Milestone"><option value="">All milestones</option>${groups.map((g) => `<option value="${esc(g.id)}" ${g.id === only ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
+  <div class="board" id="columns">${columns()}</div>`;
+
+// Access
+const ACTIONS = { I: 'list', S: 'open', C: 'create', U: 'change', D: 'delete', T: 'trash and restore', F: 'delete for good' };
+const table = (rows, cell = inline) => `<div class="scroll"><table><thead><tr>${rows[0].map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).map((r) => `<tr>${r.map((c, i) => `<td>${i ? cell(c) : `<b>${inline(c)}</b>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const can = (cell) => (/^[ISCUDTF]+$/.test(cell) || /^[—–-]?$/.test(cell)
+  ? `<div class="can" role="img" aria-label="${esc([...cell].map((c) => ACTIONS[c]).filter(Boolean).join(', ') || 'nothing')}">${Object.keys(ACTIONS).map((a) => `<i class="${cell.includes(a) ? 'y' : ''}">${a}</i>`).join('')}</div>` : inline(cell));
+const has = (rows) => rows?.length > 1;
+const permissions = () => `<section class="card"><header><h2>What each role can do</h2></header>${has(access.matrix) ? `${table(access.matrix, can)}<div class="keys">${Object.entries(ACTIONS).map(([k, v]) => `<span><b>${k}</b> ${v}</span>`).join('')}</div>` : none('The permissions of each role appear here once they are planned.')}</section>
+  ${has(access.rows) ? `<section class="card s5"><header><h2>Which records</h2></header>${table(access.rows)}</section>` : ''}
+  ${has(access.fields) ? `<section class="card s7"><header><h2>Which fields</h2></header>${table(access.fields)}</section>` : ''}`;
+
+// Decisions and activity
+const decided = () => `<section class="card"><header><h2>Decisions</h2></header>${decisions.length ? table([['Date', 'Decision', 'Why', 'From'], ...decisions.map((d) => [short(d.date), d.decision, d.why, d.source])]) : none('Choices and assumptions appear here, with the reason for each.')}</section>`;
+const history = () => `<section class="card"><header><h2>Everything that happened</h2><span class="sm">${plural(journal.length, 'event')}</span></header>${journal.length ? feed(journal) : none('No events yet.')}</section>`;
+
+// Rules
+const rules = () => `
+  <section class="card"><header><h2>The life of a task</h2></header><ol class="flow">${['todo', 'doing', 'review', 'done'].map((s) => `<li><div><h3><i class="dot ${s}"></i>${STATUS[s][0]}</h3><p class="soft sm">${STATUS[s][1]}</p></div></li>`).join('')}</ol>
+    <div class="keys">${['blocked', 'dropped'].map((s) => `<span><i class="dot ${s}"></i> ${STATUS[s][0]}: ${STATUS[s][1].toLowerCase()}</span>`).join('')}</div></section>
+  <section class="card s4"><header><h2>Done means</h2></header><ul class="tick">${['Every check passed on the running app', 'People without permission are refused', 'The tests pass', 'The evidence is saved'].map((t) => `<li><i class="box y"></i>${t}</li>`).join('')}</ul></section>
+  <section class="card s4"><header><h2>A checkpoint is saved when</h2></header><div class="md">${md('- a task starts or finishes\n- something blocks the work\n- a decision is made\n- long work is about to start')}</div><p class="soft sm">The next session continues from it.</p></section>
+  <section class="card s4"><header><h2>How progress counts</h2></header><div class="sizes"><div><b>1</b>Small</div><div><b>2</b>Medium</div><div><b>4</b>Large</div></div><p class="soft sm">Only finished tasks count. Dropped tasks are left out.</p></section>
+  <section class="card s7"><header><h2>Files in .rhino</h2></header>${table([['File', 'Holds'], ['prd.md', 'What we are building, and for whom'], ['domain.md', 'Records and business rules'], ['access.md', 'Who can see and do what'], ['decisions.md', 'What was decided, and why'], ['tasks/', 'One file per task'], ['checkpoint.md', 'Where the work stopped'], ['journal.md', 'What happened, line by line']])}<p class="soft sm">The Rhino skill keeps them out of git, so they are only on this computer.</p></section>
+  <section class="card s5"><header><h2>Say this to your AI</h2></header><ul class="run">${['Update the status page', "What's left?", 'Continue', 'What are you waiting for from me?'].map((s) => `<li style="grid-template-columns:minmax(0,1fr) auto"><span>${esc(s)}</span><button class="copy" data-copy="${esc(s)}" aria-label="Copy: ${esc(s)}">Copy</button></li>`).join('')}</ul></section>`;
+
+const VIEWS = {
+  overview: ['Overview', overview, '', '<path d="M3 3h7v8H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 15h7v6H3z"/>'],
+  tasks: ['Tasks', board, tasks.length, '<path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z"/>'],
+  access: ['Access', permissions, '', '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>'],
+  decisions: ['Decisions', decided, decisions.length, '<path d="M12 21V12M12 12L5 5M12 12l7-7M5 10V5h5M14 5h5v5"/>'],
+  activity: ['Activity', history, journal.length, '<path d="M3 12h4l3-8 4 16 3-8h4"/>'],
+  rules: ['How it works', rules, '', '<path d="M5 4h14v16H5zM9 9h6M9 13h6"/>'],
+};
+const show = (name, save) => {
+  const view = Object.hasOwn(VIEWS, name) ? name : 'overview';
+  $('nav').innerHTML = Object.entries(VIEWS).map(([key, [label, , count, icon]]) => `<button data-view="${key}" ${key === view ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${label}${count ? `<em>${count}</em>` : ''}</button>`).join('');
+  $('views').innerHTML = `<div class="view">${VIEWS[view][1]()}</div>`;
+  if (save) { try { window.history.replaceState(null, '', `#${view}`); } catch {} scrollTo(0, 0); }
+};
+show(location.hash.slice(1));
+addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+const open = (id) => {
+  const t = tasks.find((item) => item.id === id), box = $('task');
+  if (!t) return;
+  box.innerHTML = `<header><i class="dot ${t.status}"></i><span class="soft">${STATUS[t.status][0]}</span><span class="mono soft">${esc(t.id)}</span><button data-close>Close</button></header>
+    <h2 id="task-title">${inline(t.title)}</h2>${t.goal ? `<div class="md" style="margin-top:8px">${md(t.goal)}</div>` : ''}
+    ${t.criteria.length ? `<h3>Checks, ${checked(t)} of ${t.criteria.length} passed</h3><ul class="tick">${t.criteria.map((c) => `<li><i class="box ${c.done ? 'y' : ''}"></i><span><span class="vh">${c.done ? 'Passed:' : 'Open:'}</span> ${inline(c.text)}</span></li>`).join('')}</ul>` : ''}
+    ${t.dependsOn?.length ? `<h3>Needs first</h3><ul class="tick">${t.dependsOn.map((d) => { const need = tasks.find((x) => x.id === d); return `<li><i class="dot ${need?.status ?? 'todo'}" style="margin-top:6px"></i>${need ? `<button class="link" style="font-size:14.5px" data-task="${esc(d)}">${esc(d)} ${inline(need.title)}</button>` : esc(d)}</li>`; }).join('')}</ul>` : ''}
+    ${t.images?.length ? `<h3>Evidence</h3>${t.images.map((src) => `<a href="${esc(encodeURI(src))}" target="_blank"><img src="${esc(encodeURI(src))}" alt="${esc(src.split('/').pop())}"></a>`).join('')}` : ''}
+    <h3>File</h3><code>${esc(t.file)}</code>`;
+  if (!box.open) box.showModal();
+  box.scrollTop = 0;
+};
+
+// Follows the computer until the person picks a theme. The choice is remembered in this browser.
+const system = matchMedia('(prefers-color-scheme: dark)');
+const theme = () => {
+  const now = document.documentElement.dataset.theme || (system.matches ? 'dark' : 'light');
+  for (const el of document.querySelectorAll('[data-theme-set]')) el.setAttribute('aria-pressed', el.dataset.themeSet === now);
+};
+theme();
+system.addEventListener('change', theme);
+
+const copy = async (text) => {
+  try { await navigator.clipboard.writeText(text); return true; } catch {
+    const box = Object.assign(document.createElement('textarea'), { value: text });
+    document.body.append(box); box.select();
+    const ok = document.execCommand('copy'); box.remove(); return ok;
+  }
+};
+document.addEventListener('input', (event) => {
+  if (event.target.id === 'find') query = event.target.value;
+  else if (event.target.id === 'only') only = event.target.value;
+  else return;
+  $('columns').innerHTML = columns();
+});
+document.addEventListener('click', async (event) => {
+  if (event.target === $('task')) return $('task').close();
+  const el = event.target.closest('button');
+  if (!el) return;
+  const { view, task, themeSet, copy: text } = el.dataset;
+  if (view) { show(view, true); $('nav').querySelector('[aria-current]').focus({ preventScroll: true }); }
+  else if (task) open(task);
+  else if (el.dataset.close !== undefined) $('task').close();
+  else if (themeSet) {
+    document.documentElement.dataset.theme = themeSet; theme();
+    try { localStorage.setItem('rhino-theme', themeSet); } catch {}
+  } else if (text) {
+    const label = el.dataset.label ??= el.textContent;
+    el.textContent = (await copy(text)) ? 'Copied' : 'Copy failed';
+    setTimeout(() => { el.textContent = label; }, 1600);
+  }
+});
+}
+</script>
+</body>
+</html>

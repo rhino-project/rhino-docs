@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Progress of a Rhino project, read from .rhino/tasks/*.md.
-// Usage: node rhino-status.mjs [--root <dir>] [--check] [--json]
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+// Usage: node rhino-status.mjs [--root <dir>] [--check] [--json] [--page]
+// --page writes .rhino/status.html, for the user to open in a browser.
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -39,7 +40,8 @@ function parse(file) {
       : raw.replace(/^["']|["']$/g, '');
   }
   // Only acceptance criteria count as checks, not boxes elsewhere in the notes.
-  const section = match[2].match(/^## Acceptance criteria\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)?.[1] ?? '';
+  const heading = (name) => match[2].match(new RegExp(`^## ${name}\\s*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, 'm'))?.[1].trim() ?? '';
+  const section = heading('Acceptance criteria');
   return {
     file: file.slice(root.length + 1),
     id: meta.id ?? '',
@@ -50,6 +52,11 @@ function parse(file) {
     dependsOn: [].concat(meta.depends_on || []),
     checked: (section.match(/^\s*[-*] \[[xX]\]/gm) ?? []).length,
     criteria: (section.match(/^\s*[-*] \[[ xX]\]/gm) ?? []).length,
+    // Only for the page.
+    details: {
+      goal: heading('Goal'),
+      criteria: [...section.matchAll(/^\s*[-*] \[([ xX])\]\s*(.*)$/gm)].map(([, mark, text]) => ({ text, done: mark !== ' ' })),
+    },
   };
 }
 
@@ -98,11 +105,67 @@ const ready = (task) => task.dependsOn.every((id) => ['done', 'dropped'].include
 const order = (a, b) =>
   String(a.milestone).localeCompare(String(b.milestone), undefined, { numeric: true }) ||
   a.id.localeCompare(b.id, undefined, { numeric: true });
-const next = tasks.filter((task) => task.status === 'todo' && ready(task)).sort(order)[0] ?? null;
+const brief = ({ details, ...task }) => task;
+const next = tasks.filter((task) => task.status === 'todo' && ready(task)).sort(order).map(brief)[0] ?? null;
 const milestones = [...new Set(tasks.map((task) => task.milestone))]
   .sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }))
   .map((name) => ({ milestone: name, ...progress(tasks.filter((task) => task.milestone === name)) }));
-const pick = (status) => tasks.filter((task) => task.status === status).sort(order);
+const pick = (status) => tasks.filter((task) => task.status === status).sort(order).map(brief);
+
+// Everything the page shows. It comes from the files, so the page holds no fact of its own.
+function pageData() {
+  const read = (name) => (existsSync(join(plan, name)) ? readFileSync(join(plan, name), 'utf8').replace(/\r\n/g, '\n') : '');
+  // "{...}" is a blank the template left to fill in.
+  const filled = (text) => (/^\{.*\}$/.test(text?.trim() ?? '') ? '' : (text?.trim() ?? ''));
+  const rows = (text) =>
+    text.split('\n').filter((line) => /^\s*\|/.test(line) && !/^[\s|:-]+$/.test(line))
+      .map((line) => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((cell) => cell.trim().replaceAll('\\|', '|')));
+
+  // The rows of the table under a heading, the header first. Rows with nothing after the first cell are blanks.
+  const tableUnder = (text, name) =>
+    rows(text.match(new RegExp(`^## ${name}\\s*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, 'm'))?.[1] ?? '').filter((row) => row.slice(1).some(Boolean));
+
+  const prd = read('prd.md');
+  const access = read('access.md');
+  const images = existsSync(join(plan, 'evidence')) ? readdirSync(join(plan, 'evidence')).filter((name) => /\.(png|jpe?g|webp|gif)$/i.test(name)).sort() : [];
+  const checkpoint = read('checkpoint.md').split(/^\*\*(?=[^*\n]+:\*\*)/m).slice(1).map((part) => {
+    const [, label, text] = part.match(/^([^*\n]+):\*\*([\s\S]*)$/);
+    return { label, text: text.trim() };
+  });
+
+  return {
+    project: filled(prd.match(/^# (.+)$/m)?.[1]) || basename(root),
+    summary: prd.match(/^\*\*In one sentence:\*\*\s*(.+)$/m)?.[1].replace(/^.*\{.*$/, '') ?? '',
+    branch: filled(read('checkpoint.md').match(/^Updated:.*Branch:\s*(.+)$/m)?.[1]),
+    generated: new Date().toISOString(),
+    milestones: tableUnder(prd, 'Milestones').filter(([id, name]) => /^\d/.test(id) && name).map(([id, name]) => ({ id, name })),
+    tasks: [...tasks].sort(order).map(({ details, file, id, title, milestone, status, size, dependsOn }) => ({
+      id, title, milestone, status, size, dependsOn, ...details,
+      file: file.split('\\').join('/').replace(/^\.rhino\//, ''),
+      images: images.filter((name) => id && new RegExp(`^${id}(?!\\d)`, 'i').test(name)).map((name) => `evidence/${name}`),
+    })),
+    checkpoint,
+    decisions: rows(read('decisions.md')).filter(([date, decision]) => /\d/.test(date) && decision)
+      .map(([date, decision, why, source]) => ({ date, decision, why, source })),
+    // Newest first.
+    journal: [...read('journal.md').matchAll(/^\s*(?:[-*]\s+)?(\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?)\s+(.+)$/gm)].map(([, date, text]) => ({ date, text })).reverse(),
+    access: {
+      matrix: tableUnder(access, 'What each role can do'),
+      rows: tableUnder(access, 'Which rows'),
+      fields: tableUnder(access, 'Which fields'),
+    },
+    problems,
+  };
+}
+
+if (flag('--page')) {
+  const template = readFileSync(new URL('../assets/status.html', import.meta.url), 'utf8');
+  const target = join(plan, 'status.html');
+  // "<" is escaped, so that no text in the plan can close the script element.
+  const json = JSON.stringify(pageData()).replaceAll('<', '\\u003c');
+  writeFileSync(target, template.replace(/(<script type="application\/json" id="rhino-data">)[\s\S]*?(<\/script>)/, (_, open, close) => open + json + close));
+  console.log(`Updated ${target}\n`);
+}
 
 if (flag('--json')) {
   console.log(JSON.stringify({ ...progress(tasks), milestones, doing: pick('doing'), review: pick('review'), blocked: pick('blocked'), next, dropped: pick('dropped').length, problems }, null, 2));

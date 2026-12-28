@@ -43,7 +43,7 @@ my-app/
 └── mobile/        Expo client, if any
 ```
 
-Never create a project over an existing non-empty folder. With separate repositories, keep the full `.rhino/` in the server repository and, in the others, a `.rhino/README.md` that points to it.
+Never create a project over an existing non-empty folder. With separate repositories, keep `.rhino/` in the server's folder and say so in the `CLAUDE.md` or `AGENTS.md` of the others.
 
 The generators put their own `.rhino/blueprints/` inside `server/`. That is a different thing. Both can coexist.
 
@@ -287,6 +287,6 @@ If any check fails, fix it now. Everything later is built on this.
 ## Finish
 
 1. Install this skill in the project so teammates and other machines get it: copy it to `.claude/skills/rhino/` (Claude Code) or `.agents/skills/rhino/` (Codex and others).
-2. Laravel creates its own `CLAUDE.md` and `AGENTS.md`, with setup steps for a new project. Replace them. In the project's `CLAUDE.md` or `AGENTS.md`, write: "This app uses Rhino. Use the `rhino` skill for any change. The plan and current state are in `.rhino/`."
-3. Check `.gitignore` covers `.env`, dependencies and build output. If the user agreed, make the first commit.
+2. Laravel creates its own `CLAUDE.md` and `AGENTS.md`, with setup steps for a new project. Replace them. In the project's `CLAUDE.md` or `AGENTS.md`, write: "This app uses Rhino. Use the `rhino` skill for any change. The plan and current state are in `.rhino/`, which is not in git."
+3. Check `.gitignore` covers `.env`, dependencies, build output and the plan (see "Out of git" in [planning.md](planning.md)). If the user agreed, make the first commit.
 4. Write the first checkpoint, then go to [discovery.md](discovery.md).
