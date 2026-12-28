@@ -317,7 +317,11 @@ This creates a JSON file you can import directly into Postman. The collection in
 Generate an invitation link for testing:
 
 ```bash title="terminal"
-php artisan invitation:link
+# The link of a pending invitation
+php artisan invitation:link user@example.com acme-corp
+
+# Creates the invitation if there is none. --role takes a slug or an id
+php artisan invitation:link user@example.com acme-corp --role=editor --create
 ```
 
-Creates a new invitation and outputs the acceptance URL. Useful for testing the invitation flow without sending emails.
+Outputs the acceptance URL. Useful for testing the invitation flow without sending emails.

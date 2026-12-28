@@ -274,7 +274,8 @@ Included automatically in `Rhino::RhinoModel`: `Rhino::HasRhino`, `Rhino::HasVal
 | `POST` | `/api/nested` | per-operation | Atomic multi-model writes ([Nested Operations](./nested-operations)) |
 
 Auth routes ship out of the box: `POST /api/auth/login`, `…/logout`, `…/password/recover`,
-`…/password/reset`, `…/register`. Invitation routes are registered under the `:tenant` route group; a
+`…/password/reset`, `…/register`. Invitation routes are registered under the `:tenant` route group
+(see [Invitations](./multi-tenancy#invitations)); a
 group can also opt into its own prefixed auth route set — see
 [Route Groups](./route-groups#group-membership--auth). Exact policy method names are listed in
 [Policies](./policies).

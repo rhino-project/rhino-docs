@@ -295,7 +295,7 @@ Auth routes ship out of the box:
 | `POST` | `/api/auth/register` | Register via invitation token |
 
 Invitation routes (`/api/{organization}/invitations`, `…/{id}/resend`, `/api/invitations/accept`) are
-registered under the `tenant` route group; a group can also opt into its own prefixed auth route set —
+registered under the `tenant` route group (see [Invitations](./multi-tenancy#invitations)); a group can also opt into its own prefixed auth route set —
 see [Route Groups](./route-groups#group-membership--auth).
 
 ### 4. Query parameters

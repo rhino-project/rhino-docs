@@ -406,6 +406,27 @@ $user->hasPermission('posts.store', $otherOrg);   // false
 $user->hasPermission('posts.index', $otherOrg);   // true
 ```
 
+## Invitations
+
+People join an organization by invitation. The multi-tenant setup creates the `organization_invitations` table.
+
+| Method | Endpoint | What it does |
+|--------|----------|--------------|
+| `GET` | `/api/{organization}/invitations` | List. `?status=` takes `pending`, `accepted`, `expired`, `cancelled` or `all` |
+| `POST` | `/api/{organization}/invitations` | Invite `email` with `role_id`, and send the email |
+| `POST` | `/api/{organization}/invitations/{id}/resend` | Send again and restart the expiration |
+| `DELETE` | `/api/{organization}/invitations/{id}` | Cancel a pending invitation |
+| `POST` | `/api/invitations/accept` | Accept with `token`. Signed out, it answers `requires_registration: true` |
+| `POST` | `/api/auth/register` | Create the account with `token`, `name`, `email`, `password`, `password_confirmation` |
+
+The role always comes from the invitation. Registering requires the invited email.
+
+:::warning
+Any member can invite, with any role. List the roles that may do it in `config/rhino.php`: `'allowed_roles' => ['admin']`.
+:::
+
+The email links to `FRONTEND_URL` + `/accept-invitation?token=…`, and is sent with the app's default mailer.
+
 ## Group Membership Enforcement
 
 By default, belonging to an organization is what grants access; a route group is

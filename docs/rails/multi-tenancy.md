@@ -353,6 +353,35 @@ user.has_permission?('posts.store', other_org)   # false
 user.has_permission?('posts.index', other_org)   # true
 ```
 
+## Invitations
+
+People join an organization by invitation. The multi-tenant setup creates the `organization_invitations` table.
+
+| Method | Endpoint | What it does |
+|--------|----------|--------------|
+| `GET` | `/api/{organization}/invitations` | List. `?status=` takes `pending`, `accepted`, `expired`, `cancelled` or `all` |
+| `POST` | `/api/{organization}/invitations` | Invite `email` with `role_id`, and send the email |
+| `POST` | `/api/{organization}/invitations/{id}/resend` | Send again and restart the expiration |
+| `DELETE` | `/api/{organization}/invitations/{id}` | Cancel a pending invitation |
+| `POST` | `/api/invitations/accept` | Accept with `token`. Signed out, it answers `requires_registration: true` |
+| `POST` | `/api/auth/register` | Create the account with `token`, `name`, `email`, `password`, `password_confirmation` |
+
+The role always comes from the invitation. Registering requires the invited email.
+
+:::warning
+Any member can invite, with any role. List the roles that may do it in `config/initializers/rhino.rb`: `config.invitations[:allowed_roles] = ['admin']`.
+:::
+
+The email links to `FRONTEND_URL` + `/accept-invitation?token=…`. Set a sender, or most mail servers refuse it:
+
+```ruby title="config/application.rb"
+config.action_mailer.default_options = { from: "hello@example.com" }
+```
+
+To change the email, create `app/views/rhino/invitation_mailer/invite.html.erb`. It can use `@invitation`, `@organization`, `@role`, `@invited_by`, `@url` and `@expires_at`.
+
+Responses show only the `id`, `name` and `email` of the person who sent the invitation.
+
 ## Group Membership Enforcement
 
 By default, belonging to an organization is what grants access; a route group is

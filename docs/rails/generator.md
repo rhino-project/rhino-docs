@@ -265,18 +265,11 @@ This creates a JSON file you can import directly into Postman. The collection in
 Generate an invitation link for testing:
 
 ```bash title="terminal"
-rails invitation:link user@example.com acme-corp
+# The link of a pending invitation
+rails "invitation:link[user@example.com,acme-corp]"
+
+# With a role (slug or id), creates the invitation if there is none
+rails "invitation:link[user@example.com,acme-corp,editor]"
 ```
 
-Options:
-
-```bash title="terminal"
-rails invitation:link user@example.com acme-corp --role=editor --create
-```
-
-| Option | Description |
-|--------|-------------|
-| `--role=ROLE` | The role slug to assign (default: first available role) |
-| `--create` | Create the organization if it doesn't exist |
-
-Creates a new invitation and outputs the acceptance URL. Useful for testing the invitation flow without sending emails.
+Outputs the acceptance URL. Useful for testing the invitation flow without sending emails. The quotes keep zsh from reading the brackets.

@@ -47,7 +47,7 @@ Never create a project over an existing non-empty folder. With separate reposito
 
 The generators put their own `.rhino/blueprints/` inside `server/`. That is a different thing. Both can coexist.
 
-**Check the installed version before the fixes below.** Steps marked **up to 4.10.0** repair what that installer left broken, and later versions already do them. Find it with `composer show rhino-project/rhino-laravel`, `bundle info rhino-rails` or `npm ls @rhino-dev/rhino-nestjs`. Upgrading the package does not repair files an older installer already wrote, so an existing app still needs those steps.
+**Check the installed version before the fixes below.** Steps marked **up to** a version repair what the installer of that version left broken, and later versions already do them. Find it with `composer show rhino-project/rhino-laravel`, `bundle info rhino-rails` or `npm ls @rhino-dev/rhino-nestjs`. Upgrading the package does not repair files an older installer already wrote, so an existing app still needs those steps.
 
 ---
 
@@ -77,6 +77,14 @@ Single-tenant app: features, test framework, migrate, configure bootstrap, AI sk
 1. **CORS.** Pagination is in response headers, and a browser on another origin cannot read them unless they are exposed. Run `php artisan config:publish cors` and set `'exposed_headers' => ['X-Current-Page','X-Last-Page','X-Per-Page','X-Total']`.
 2. **Demo users.** The seeders create `user1@organization1.com`-style admins with the password `password`. Replace them with one demo user per role, and never let them run in production.
 3. **Single tenant permissions** live in `users.permissions`, a JSON list. Assign it in a seeder. Never add it to `$fillable`.
+
+**Up to 4.10.1, multi-tenant:** the wizard creates no table for invitations, so they answer 500. Upgrade, then add it. In an app installed by a later version it is already there:
+
+```bash
+cp vendor/rhino-project/rhino-laravel/database/migrations/*_create_organization_invitations_table.php \
+  "database/migrations/$(date -u +%Y_%m_%d_%H%M%S)_create_organization_invitations_table.php"
+php artisan migrate
+```
 
 **Up to 4.10.0, multi-tenant:**
 
@@ -121,8 +129,19 @@ bundle add rhino-rails -v "~> 4.0"
 **Every version:**
 
 1. **CORS.** Enable `rack-cors` and expose the four pagination headers.
-2. **Demo users.** Replace the seeded admins with one user per role, each with its `UserRole` and `OrgRolePermission` rows, and never let them run in production.
-3. **Single tenant.** The wizard creates no `User` model or table. Add one with `has_secure_password`, a unique `api_token` (`has_secure_token :api_token`) and a JSON `permissions` column.
+2. **Email sender.** Set `config.action_mailer.default_options = { from: "..." }`, or mail servers refuse the invitation email.
+3. **Demo users.** Replace the seeded admins with one user per role, each with its `UserRole` and `OrgRolePermission` rows, and never let them run in production.
+4. **Single tenant.** The wizard creates no `User` model or table. Add one with `has_secure_password`, a unique `api_token` (`has_secure_token :api_token`) and a JSON `permissions` column.
+
+**Up to 4.10.1**, invitations do not work: there is no table, everyone is refused, and the email has no template. Upgrade, which fixes the last two, then add the table. In an app installed by a later version it is already there:
+
+```bash
+cp "$(bundle show rhino-rails)/lib/rhino/templates/multi_tenant/migrations/create_organization_invitations.rb.erb" \
+  "db/migrate/$(date -u +%Y%m%d%H%M%S)_create_organization_invitations.rb"
+bin/rails db:migrate
+```
+
+If you had made your own table, keep it, but check that no unique index covers the email, or a second invitation to the same person fails.
 
 **Up to 4.10.0**, answer **no** to migrating and seeding, then fix these first (found on Rails 8.1):
 
